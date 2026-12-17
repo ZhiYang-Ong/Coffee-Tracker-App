@@ -21,6 +21,18 @@ class CoffeeTracker {
             this.resetToday();
         });
 
+        document.getElementById('exportBtn').addEventListener('click', () => {
+            this.exportData();
+        });
+
+        document.getElementById('importBtn').addEventListener('click', () => {
+            document.getElementById('importFile').click();
+        });
+
+        document.getElementById('importFile').addEventListener('change', (e) => {
+            this.importData(e);
+        });
+
         // Cancel button
         document.getElementById('cancelBtn').addEventListener('click', () => {
             this.hideAddForm();
@@ -134,9 +146,9 @@ class CoffeeTracker {
             <div class="coffee-item">
                 <div class="coffee-meta">
                     <div class="coffee-details">
-                        <div class="coffee-type">${coffee.type}</div>
-                        <div class="coffee-size">${coffee.size}</div>
-                        ${coffee.notes ? `<div class="coffee-notes">"${coffee.notes}"</div>` : ''}
+                        <div class="coffee-type">${this.escapeHtml(coffee.type)}</div>
+                        <div class="coffee-size">${this.escapeHtml(coffee.size)}</div>
+                        ${coffee.notes ? `<div class="coffee-notes">"${this.escapeHtml(coffee.notes)}"</div>` : ''}
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <div class="coffee-time">${this.formatTime(coffee.time)}</div>
@@ -179,6 +191,12 @@ class CoffeeTracker {
         const hour12 = hours % 12 || 12;
         const ampm = hours >= 12 ? 'PM' : 'AM';
         return `${hour12}:${minutes} ${ampm}`;
+    }
+
+    escapeHtml(value) {
+        return value.replace(/[&<>"']/g, character => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[character]);
     }
 
     clearForm() {
@@ -254,22 +272,49 @@ class CoffeeTracker {
     importData(event) {
         const file = event.target.files[0];
         if (!file) return;
+        event.target.value = '';
 
         const reader = new FileReader();
         reader.onload = (e) => {
+            let importedData;
             try {
-                const importedData = JSON.parse(e.target.result);
-                if (Array.isArray(importedData)) {
-                    this.coffeeData = importedData;
-                    this.saveData();
-                    this.updateDisplay();
-                    this.showNotification('Data imported successfully!');
-                } else {
-                    throw new Error('Invalid data format');
-                }
+                importedData = JSON.parse(e.target.result);
             } catch (error) {
-                alert('Error importing data. Please make sure the file is valid.');
+                alert('Import failed: the file is not valid JSON. Existing records were not changed.');
+                return;
             }
+
+            const types = ['Espresso', 'Americano', 'Latte', 'Cappuccino', 'Macchiato', 'Mocha', 'French Press', 'Cold Brew', 'Drip Coffee', 'Other'];
+            const sizes = ['Small', 'Medium', 'Large', 'Extra Large'];
+            if (!Array.isArray(importedData) || !importedData.every(coffee =>
+                coffee && typeof coffee === 'object' && !Array.isArray(coffee) &&
+                Number.isSafeInteger(coffee.id) && coffee.id >= 0 &&
+                types.includes(coffee.type) && sizes.includes(coffee.size) &&
+                typeof coffee.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(coffee.time) &&
+                typeof coffee.notes === 'string' &&
+                typeof coffee.date === 'string' && Number.isFinite(Date.parse(coffee.date)) &&
+                new Date(coffee.date).toDateString() === coffee.date
+            )) {
+                alert('Import failed: one or more records have invalid fields. Existing records were not changed.');
+                return;
+            }
+
+            if (!confirm(`Replace all ${this.coffeeData.length} existing coffee records with ${importedData.length} imported records? This cannot be undone.`)) {
+                return;
+            }
+
+            try {
+                localStorage.setItem('coffeeData', JSON.stringify(importedData));
+            } catch (error) {
+                alert('Import failed: the data could not be saved. Existing records were not changed.');
+                return;
+            }
+            this.coffeeData = importedData;
+            this.updateDisplay();
+            this.showNotification('Data imported successfully!');
+        };
+        reader.onerror = () => {
+            alert('Import failed: the file could not be read. Existing records were not changed.');
         };
         reader.readAsText(file);
     }
