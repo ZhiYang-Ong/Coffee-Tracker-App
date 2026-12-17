@@ -112,6 +112,12 @@ class CoffeeTracker {
     updateTodayCount() {
         const todaysCoffee = this.getTodaysCoffee();
         document.getElementById('todayCount').textContent = todaysCoffee.length;
+        const estimates = todaysCoffee.map(coffee => CoffeeUtils.estimateCaffeine(coffee.type, coffee.size));
+        const unknownCount = estimates.filter(estimate => estimate === null).length;
+        document.getElementById('todayCaffeine').textContent = estimates.reduce((total, estimate) => total + (estimate ?? 0), 0);
+        document.getElementById('caffeineUnknown').textContent = unknownCount
+            ? `${unknownCount} drink(s) with unknown caffeine not included.`
+            : '';
     }
 
     updateCoffeeList() {
@@ -136,6 +142,7 @@ class CoffeeTracker {
                     <div class="coffee-details">
                         <div class="coffee-type">${coffee.type}</div>
                         <div class="coffee-size">${coffee.size}</div>
+                        <div class="coffee-size">${this.formatCaffeine(coffee.type, coffee.size)}</div>
                         ${coffee.notes ? `<div class="coffee-notes">"${coffee.notes}"</div>` : ''}
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px;">
@@ -179,6 +186,11 @@ class CoffeeTracker {
         const hour12 = hours % 12 || 12;
         const ampm = hours >= 12 ? 'PM' : 'AM';
         return `${hour12}:${minutes} ${ampm}`;
+    }
+
+    formatCaffeine(type, size) {
+        const estimate = CoffeeUtils.estimateCaffeine(type, size);
+        return estimate === null ? 'Caffeine estimate unavailable' : `Approx. ${estimate} mg caffeine`;
     }
 
     clearForm() {
@@ -321,8 +333,13 @@ const CoffeeUtils = {
             'Extra Large': 1.5
         };
 
-        const coffee = caffeineMap[type] || { base: 95, multiplier: 1 };
-        const sizeM = sizeMultiplier[size] || 1;
+        if (!Object.prototype.hasOwnProperty.call(caffeineMap, type) ||
+            !Object.prototype.hasOwnProperty.call(sizeMultiplier, size)) {
+            return null;
+        }
+
+        const coffee = caffeineMap[type];
+        const sizeM = sizeMultiplier[size];
         
         return Math.round(coffee.base * coffee.multiplier * sizeM);
     },
