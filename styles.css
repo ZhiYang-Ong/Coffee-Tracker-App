@@ -219,6 +219,56 @@ main {
     gap: 15px;
 }
 
+.date-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.date-navigation input,
+.date-navigation button {
+    padding: 8px 12px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font: inherit;
+}
+
+.date-navigation button {
+    cursor: pointer;
+    background: #f8f9fa;
+}
+
+.trend-description {
+    text-align: center;
+    color: #666;
+    margin-bottom: 15px;
+}
+
+.weekly-trend {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 10px;
+}
+
+.trend-day {
+    background: #f8f9fa;
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+}
+
+.trend-day span,
+.trend-day strong {
+    display: block;
+}
+
+.trend-day strong {
+    color: #8b5a3c;
+}
+
 .empty-message {
     text-align: center;
     color: #999;
