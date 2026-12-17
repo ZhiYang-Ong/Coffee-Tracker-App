@@ -84,10 +84,22 @@
 
             <!-- Coffee History -->
             <section class="coffee-history">
-                <h3>Today's Coffee History</h3>
+                <h3>Coffee History</h3>
+                <div class="date-navigation">
+                    <button type="button" id="previousDate" aria-label="Previous day">←</button>
+                    <label for="historyDate">Date:</label>
+                    <input type="date" id="historyDate" min="0001-01-01" max="9999-12-31">
+                    <button type="button" id="nextDate" aria-label="Next day">→</button>
+                </div>
                 <div id="coffeeList" class="coffee-list">
                     <p class="empty-message">No coffee recorded today. Add your first cup!</p>
                 </div>
+            </section>
+
+            <section class="statistics">
+                <h3>Last 7 Days</h3>
+                <p class="trend-description">Daily cups ending on the selected date</p>
+                <div id="weeklyTrend" class="weekly-trend"></div>
             </section>
 
             <!-- Statistics -->

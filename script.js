@@ -1,6 +1,7 @@
 class CoffeeTracker {
     constructor() {
         this.coffeeData = JSON.parse(localStorage.getItem('coffeeData')) || [];
+        this.selectedDate = new Date();
         this.init();
     }
 
@@ -31,6 +32,38 @@ class CoffeeTracker {
             e.preventDefault();
             this.addCoffee();
         });
+
+        document.getElementById('historyDate').addEventListener('change', (e) => {
+            if (e.target.value && e.target.validity.valid) {
+                const [year, month, day] = e.target.value.split('-').map(Number);
+                const date = new Date(0);
+                date.setHours(12, 0, 0, 0);
+                date.setFullYear(year, month - 1, day);
+                this.selectedDate = date;
+            }
+            this.updateDisplay();
+        });
+
+        document.getElementById('previousDate').addEventListener('click', () => this.changeDate(-1));
+        document.getElementById('nextDate').addEventListener('click', () => this.changeDate(1));
+        document.getElementById('coffeeList').addEventListener('click', (e) => {
+            const button = e.target.closest('[data-coffee-index]');
+            if (button) {
+                this.deleteCoffee(this.displayedCoffee[Number(button.dataset.coffeeIndex)].id);
+            }
+        });
+    }
+
+    changeDate(days) {
+        this.selectedDate.setDate(this.selectedDate.getDate() + days);
+        this.updateDisplay();
+    }
+
+    dateInputValue(date) {
+        const year = String(date.getFullYear()).padStart(4, '0');
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
     }
 
     showAddForm() {
@@ -104,8 +137,13 @@ class CoffeeTracker {
     }
 
     updateDisplay() {
+        const dateInput = document.getElementById('historyDate');
+        dateInput.value = this.dateInputValue(this.selectedDate);
+        document.getElementById('previousDate').disabled = dateInput.value === dateInput.min;
+        document.getElementById('nextDate').disabled = dateInput.value === dateInput.max;
         this.updateTodayCount();
         this.updateCoffeeList();
+        this.updateWeeklyTrend();
         this.updateStatistics();
     }
 
@@ -122,36 +160,56 @@ class CoffeeTracker {
 
     updateCoffeeList() {
         const coffeeList = document.getElementById('coffeeList');
-        const todaysCoffee = this.getTodaysCoffee();
+        const selectedCoffee = this.coffeeData.filter(coffee => coffee.date === this.selectedDate.toDateString());
 
-        if (todaysCoffee.length === 0) {
-            coffeeList.innerHTML = '<p class="empty-message">No coffee recorded today. Add your first cup!</p>';
+        if (selectedCoffee.length === 0) {
+            const message = this.selectedDate.toDateString() === new Date().toDateString()
+                ? 'No coffee recorded today. Add your first cup!'
+                : 'No coffee recorded on this date.';
+            coffeeList.innerHTML = `<p class="empty-message">${message}</p>`;
             return;
         }
 
         // Sort by time (latest first)
-        todaysCoffee.sort((a, b) => {
+        selectedCoffee.sort((a, b) => {
             const timeA = new Date(`2000/01/01 ${a.time}`);
             const timeB = new Date(`2000/01/01 ${b.time}`);
             return timeB - timeA;
         });
 
-        coffeeList.innerHTML = todaysCoffee.map(coffee => `
+        this.displayedCoffee = selectedCoffee;
+        coffeeList.innerHTML = selectedCoffee.map((coffee, index) => `
             <div class="coffee-item">
                 <div class="coffee-meta">
                     <div class="coffee-details">
                         <div class="coffee-type">${coffee.type}</div>
                         <div class="coffee-size">${coffee.size}</div>
-                        <div class="coffee-size">${this.formatCaffeine(coffee.type, coffee.size)}</div>
                         ${coffee.notes ? `<div class="coffee-notes">"${coffee.notes}"</div>` : ''}
                     </div>
                     <div style="display: flex; align-items: center; gap: 10px;">
-                        <div class="coffee-time">${this.formatTime(coffee.time)}</div>
-                        <button class="delete-btn" onclick="tracker.deleteCoffee(${coffee.id})" title="Delete this entry">×</button>
+                        <div class="coffee-time">${this.escapeHtml(this.formatTime(coffee.time))}</div>
+                        <button class="delete-btn" data-coffee-index="${index}" title="Delete this entry" aria-label="Delete this entry">×</button>
                     </div>
                 </div>
             </div>
         `).join('');
+    }
+
+    escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, character => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[character]);
+    }
+
+    updateWeeklyTrend() {
+        const days = [];
+        for (let offset = 6; offset >= 0; offset--) {
+            const date = new Date(this.selectedDate);
+            date.setDate(date.getDate() - offset);
+            const count = this.coffeeData.filter(coffee => coffee.date === date.toDateString()).length;
+            days.push(`<div class="trend-day"><span>${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span><strong>${count} ${count === 1 ? 'cup' : 'cups'}</strong></div>`);
+        }
+        document.getElementById('weeklyTrend').innerHTML = days.join('');
     }
 
     updateStatistics() {
